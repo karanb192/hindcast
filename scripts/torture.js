@@ -413,7 +413,22 @@ const SKILL_FORK = SKILL_PARENT + '\n' + j(
       ] }]);
       assert.deepEqual(await query('stale fixture'), []);
       assert.deepEqual(await query('hidden fixture'), []);
+      const grokId = '55555555-5555-4555-8555-555555555555';
+      const grokDir = path.join(DIR, grokId);
+      fs.mkdirSync(grokDir);
+      const grokLine = JSON.stringify({ type: 'assistant', content: 'mixed marker XX' });
+      fs.writeFileSync(path.join(grokDir, 'chat_history.jsonl'),
+        Buffer.concat([Buffer.from(grokLine.split('XX')[0]), Buffer.from([0xff]), Buffer.from('"}')]));
+      const claudeId = '66666666-6666-4666-8666-666666666666';
+      writeFixture(claudeId, j({ type: 'user', message: { content: 'mixed marker' } }));
+      sessions.set(grokId, { id: grokId, agent: 'grok', lastTs: 2 });
+      sessions.set(claudeId, { id: claudeId, agent: 'claude', lastTs: 1 });
+      const mixed = await query('mixed marker');
+      assert.deepEqual(mixed.map(hit => hit.sessionId), [grokId, claudeId]);
+      assert.equal(mixed[0].snippets[0].snippet, 'mixed marker \uFFFD');
     });
+  } else {
+    results.push('  skip compressed Codex search (zstd unavailable)');
   }
 
   console.log(results.join('\n'));
