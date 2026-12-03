@@ -3,6 +3,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const assert = require('node:assert/strict');
+const { execFileSync } = require('child_process');
+const { zstdBin } = require('../lib/lines');
 const { parseSession, extractMeta, foldSubagentUsage, claimSessionSkills, parseTypedCommand, BUILTIN_COMMANDS } = require('../lib/scanner');
 const { search } = require('../lib/search');
 const { exportSession } = require('../lib/export');
@@ -361,6 +364,57 @@ const SKILL_FORK = SKILL_PARENT + '\n' + j(
     const r1 = await search('zzznomatchzzz' + Date.now(), byId);
     if (!Array.isArray(r1)) throw new Error('search must return array');
   });
+
+  await check('search: Claude and Grok snippets keep their source and visible text', async () => {
+    const claudeId = '33333333-3333-4333-8333-333333333333';
+    const grokId = '44444444-4444-4444-8444-444444444444';
+    const claude = path.join(DIR, claudeId + '.jsonl');
+    const child = path.join(DIR, claudeId, 'subagents', 'agent-test.jsonl');
+    const grok = path.join(DIR, grokId, 'chat_history.jsonl');
+    fs.mkdirSync(path.dirname(child), { recursive: true });
+    fs.mkdirSync(path.dirname(grok));
+    const prompt = { type: 'user', uuid: 'prompt-1', message: { content: 'search fixture' } };
+    fs.writeFileSync(claude, j(prompt, { type: 'fixture-metadata' }));
+    fs.writeFileSync(child, j(prompt));
+    fs.writeFileSync(grok, j({ type: 'assistant', content: 'search fixture' },
+      { type: 'user', content: 'fixture-metadata', synthetic_reason: 'startup' }));
+    const sessions = new Map([[claudeId, { id: claudeId, agent: 'claude', lastTs: 2 }],
+      [grokId, { id: grokId, agent: 'grok', lastTs: 1 }]]);
+    const query = (text) => search(text, sessions, 50, { roots: [DIR] });
+    const hits = await query('search fixture');
+    assert.deepEqual(hits.map(hit => hit.sessionId), [claudeId, grokId]);
+    assert.deepEqual(hits[0].snippets, [{ role: 'user', snippet: 'search fixture', uuid: 'prompt-1' },
+      { role: 'subagent · user', snippet: 'search fixture', uuid: null }]);
+    assert.equal(hits[1].snippets[0].role, 'assistant');
+    const metadata = await query('fixture-metadata');
+    assert.equal(metadata.length, 1);
+    assert.equal(metadata[0].snippets[0].role, 'match');
+  });
+
+  const zstd = zstdBin();
+  if (zstd) {
+    await check('search: compressed Codex roots, children, and stale copies', async () => {
+      const parentId = '11111111-1111-4111-8111-111111111111';
+      const childId = '22222222-2222-4222-8222-222222222222';
+      const rollout = (id) => path.join(DIR, `rollout-2026-01-01T00-00-00-${id}.jsonl`);
+      const prompt = (text) => ({ type: 'response_item', payload: { type: 'message', role: 'user', content: text } });
+      const hidden = { type: 'response_item', payload: { type: 'reasoning', encrypted_content: 'hidden fixture' } };
+      for (const [id, message] of [[parentId, 'parent café'], [childId, 'child café']]) {
+        fs.writeFileSync(rollout(id) + '.zst', execFileSync(zstd, ['-qc'], { input: j(hidden, prompt(message)) }));
+      }
+      fs.writeFileSync(rollout(parentId), j(prompt('stale fixture')));
+      const parent = { id: parentId, agent: 'codex', filePath: rollout(parentId) + '.zst',
+        subagents: [{ id: childId, filePath: rollout(childId) + '.zst' }] };
+      const sessions = new Map([[parentId, parent]]);
+      const query = (text) => search(text, sessions, 50, { roots: [DIR] });
+      assert.deepEqual(await query('café'), [{ sessionId: parentId, snippets: [
+        { role: 'user', snippet: 'parent café', uuid: null },
+        { role: 'subagent · user', snippet: 'child café', uuid: null },
+      ] }]);
+      assert.deepEqual(await query('stale fixture'), []);
+      assert.deepEqual(await query('hidden fixture'), []);
+    });
+  }
 
   console.log(results.join('\n'));
   console.log(`\n${pass} passed, ${fail} failed`);
