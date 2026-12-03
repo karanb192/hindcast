@@ -126,7 +126,9 @@ To install it as a proper app, `npm run pack` builds `Hindcast.app` into
 - **Search** (`lib/search.js`): shells out to
   [ripgrep](https://github.com/BurntSushi/ripgrep) across all transcripts
   (also matching the JSON-escaped spelling of queries containing quotes or
-  backslashes), then re-reads only the matching lines to build snippets.
+  backslashes). Snippets come from the matching lines. If you have
+  [zstd](https://github.com/facebook/zstd) installed, full-text search also
+  covers compressed Codex rollouts, including subagent sessions.
 - **Transcripts are trees**, not lists: rewinds fork branches. The viewer
   follows the `leafUuid` pointer from the transcript's `last-prompt` line
   (falling back to the last message), shows only the live conversation, and

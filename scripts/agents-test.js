@@ -4,6 +4,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { execFileSync } = require('child_process');
+const { zstdBin } = require('../lib/lines');
 const { CODEX_RESUME_TEMPLATE_DEFAULT, GROK_RESUME_TEMPLATE_DEFAULT, buildResumeCmd } = require('../lib/resume');
 const {
   acceptSessionId, codexDisplayText, extractCodexMeta, assembleCodexSessions, projectKeyFromCwd,
@@ -250,6 +252,30 @@ function countLine(ts, lastOut, totalOut) {
   const snip = hit && hit.snippets.map((s) => s.snippet).join(' ');
   check('a visible line still matches after hidden hits', !!hit && snip.includes('visible') && !snip.includes('hidden'), snip);
   check('encrypted-only codex text is not a hit', !hits.some((h) => h.sessionId === onlyId));
+
+  const zstd = zstdBin();
+  if (zstd) {
+    const compressedFile = searchFile + '.zst';
+    const hiddenFile = onlyFile + '.zst';
+    fs.writeFileSync(compressedFile, execFileSync(zstd, ['-qc', searchFile]));
+    fs.writeFileSync(hiddenFile, execFileSync(zstd, ['-qc', onlyFile]));
+    fs.writeFileSync(searchFile, JSON.stringify(visibleLine).replace(q, 'stale-copy'));
+    fs.unlinkSync(onlyFile);
+    byId.get(searchId).filePath = compressedFile;
+    byId.get(onlyId).filePath = hiddenFile;
+    const compressedHits = await search(q, byId, 50, { roots: [DIR] });
+    check('compressed Codex search returns only visible text from the indexed copy',
+      compressedHits.length === 1 && compressedHits[0].sessionId === searchId &&
+      compressedHits[0].snippets[0].snippet === q + ' visible');
+    check('a stale plain copy cannot supply a snippet for a compressed session',
+      (await search('stale-copy', byId, 50, { roots: [DIR] })).length === 0);
+    byId.delete(searchId);
+    byId.get(onlyId).subagents = [{ id: searchId, filePath: compressedFile, agent: 'codex' }];
+    const foldedHits = await search(q, byId, 50, { roots: [DIR] });
+    check('a compressed Codex child hit opens its parent',
+      foldedHits.length === 1 && foldedHits[0].sessionId === onlyId &&
+      foldedHits[0].snippets[0].role === 'subagent · user');
+  }
 
   if (fail) process.exit(1);
 })().catch((err) => { console.error(err); process.exit(1); });
