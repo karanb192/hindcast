@@ -39,12 +39,14 @@ https://github.com/user-attachments/assets/3d784ee4-add6-4716-b668-877af637b925
 brew tap karanb192/tap
 brew trust karanb192/tap
 brew install --cask hindcast
-brew install ripgrep    # search engine; without it ⌘K matches titles only
 ```
 
 Apple Silicon only for now. Builds are signed and notarized (Developer ID),
 so the app opens first try, no Gatekeeper hoops. Prefer a download? Grab the
 DMG from [Releases](https://github.com/karanb192/hindcast/releases).
+
+The app includes ripgrep for full-text search. For the v0.2.0 direct download
+or earlier, install it separately with `brew install ripgrep`.
 
 One thing worth doing today: Claude Code prunes transcripts by file age,
 `cleanupPeriodDays` in `~/.claude/settings.json`, default 30 days. Hindcast
@@ -183,8 +185,6 @@ never applied to it.
 
 ## Roadmap
 
-- [Bundle ripgrep](https://github.com/karanb192/hindcast/issues/5) so search
-  works with zero setup.
 - [An opt-in vault](https://github.com/karanb192/hindcast/issues/3) so your
   archive survives Claude Code's 30-day auto-cleanup.
 - [On-device semantic search](https://github.com/karanb192/hindcast/issues/19)

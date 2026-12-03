@@ -22,10 +22,11 @@
   "build": {
     "appId": "in.karanbansal.hindcast",
     "productName": "Hindcast",
-    "copyright": "Copyright \u00a9 2026 Karan Bansal",
+    "copyright": "Copyright © 2026 Karan Bansal",
     "directories": {
       "output": "dist"
     },
+    "asarUnpack": ["node_modules/@vscode/ripgrep-*/bin/*"],
     "files": [
       "main.js",
       "preload.js",
@@ -74,6 +75,7 @@
     "react-dom": "^18.3.1"
   },
   "dependencies": {
+    "@vscode/ripgrep": "1.18.0",
     "marked": "^14.1.2"
   }
 }

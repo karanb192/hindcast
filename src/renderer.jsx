@@ -1752,8 +1752,9 @@ function SessionView({ sessionId, jumpToUuid, theme, showAgent }) {
 
 function SearchOverlay({ sessions, onClose, onOpenSession, initialQuery, showAgent }) {
   const [q, setQ] = useState(initialQuery || '');
-  const [results, setResults] = useState(null);
+  const [reply, setReply] = useState(null);
   const [busy, setBusy] = useState(false);
+  const results = reply?.results;
   const inputRef = useRef(null);
   const seq = useRef(0);
   const sessionsById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
@@ -1763,15 +1764,21 @@ function SearchOverlay({ sessions, onClose, onOpenSession, initialQuery, showAge
   useEffect(() => {
     if (q.trim().length < 2) {
       seq.current++; // invalidate any in-flight search
-      setResults(null);
+      setReply(null);
       setBusy(false);
       return;
     }
     const mySeq = ++seq.current;
     setBusy(true);
     const t = setTimeout(async () => {
-      const r = await api.search(q);
-      if (seq.current === mySeq) { setResults(r); setBusy(false); }
+      try {
+        const response = await api.searchArchive(q);
+        if (seq.current === mySeq) setReply(response);
+      } catch {
+        if (seq.current === mySeq) setReply({ failed: true });
+      } finally {
+        if (seq.current === mySeq) setBusy(false);
+      }
     }, 250);
     return () => clearTimeout(t);
   }, [q]);
@@ -1797,16 +1804,20 @@ function SearchOverlay({ sessions, onClose, onOpenSession, initialQuery, showAge
           onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
         />
         <div className="palette-results">
-          {!results && !busy && (
+          {!reply && !busy && (
             <div className="palette-hint">
               Full-text search across {sessions.length.toLocaleString()} transcripts: prompts, replies, thinking, commands, results.
             </div>
           )}
           {busy && <div className="palette-hint">searching the archive…</div>}
-          {results && results.length === 0 && !busy && (
-            <div className="palette-hint">Nothing in the archive matches "{q}".</div>
+          {!busy && reply?.failed && <div className="palette-hint" role="status">Couldn’t search the archive. Try again.</div>}
+          {!busy && reply?.contentSearchAvailable === false && (
+            <div className="palette-hint" role="status">Full-text search is unavailable. Showing title and project matches only. Reinstall Hindcast or install ripgrep to search transcript text.</div>
           )}
-          {results && results.map((r) => {
+          {results && results.length === 0 && !busy && (
+            <div className="palette-hint">{reply.contentSearchAvailable ? 'Nothing in the archive matches' : 'No titles or projects match'} "{q}".</div>
+          )}
+          {!busy && results && results.map((r) => {
             const s = sessionsById.get(r.sessionId);
             if (!s) return null;
             return (
