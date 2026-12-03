@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, nativeTheme, nativeImage } = require
 const path = require('path');
 const fs = require('fs');
 const { PROJECTS_DIR, buildIndex, parseSession, listSubagents } = require('./lib/scanner');
-const { search } = require('./lib/search');
+const { searchArchive } = require('./lib/search');
 const { exportSession } = require('./lib/export');
 const { parseCodexSession, SESSIONS_DIR: CODEX_SESSIONS, ARCHIVED_DIR: CODEX_ARCHIVED, SESSION_ID_RE } = require('./lib/codex');
 const { parseGrokSession, SESSIONS_DIR: GROK_SESSIONS } = require('./lib/grok');
@@ -254,9 +254,7 @@ ipcMain.handle('session:read', async (_e, id) => {
   }
 });
 
-ipcMain.handle('search:query', async (_e, q) => {
-  try { return await search(q, sessionsById); } catch { return []; }
-});
+ipcMain.handle('search:query', (_e, q) => searchArchive(q, sessionsById));
 
 ipcMain.handle('shell:revealSession', (_e, id) => {
   const s = sessionsById.get(id);

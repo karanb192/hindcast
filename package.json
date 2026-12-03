@@ -13,6 +13,7 @@
   "scripts": {
     "build": "esbuild src/renderer.jsx --bundle --outfile=out/renderer.js --jsx=automatic --loader:.js=jsx",
     "test": "node scripts/agents-test.js && node scripts/resume-cmd-test.js && node scripts/torture.js",
+    "test:packaged-search": "ELECTRON_RUN_AS_NODE=1 dist/mac-arm64/Hindcast.app/Contents/MacOS/Hindcast scripts/packaged-search-test.js",
     "start": "npm run build && electron .",
     "dev": "electron .",
     "pack": "npm run build && electron-builder --mac --dir",
@@ -26,6 +27,7 @@
     "directories": {
       "output": "dist"
     },
+    "asarUnpack": ["**/@vscode/ripgrep-*/bin/*"],
     "files": [
       "main.js",
       "preload.js",
@@ -74,6 +76,7 @@
     "react-dom": "^18.3.1"
   },
   "dependencies": {
+    "@vscode/ripgrep": "1.18.0",
     "marked": "^14.1.2"
   }
 }

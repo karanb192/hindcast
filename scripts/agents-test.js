@@ -10,7 +10,7 @@ const {
 } = require('../lib/codex');
 const { grokDisplayText, extractGrokMeta, parseGrokSession } = require('../lib/grok');
 const { claimSessionIds } = require('../lib/scanner');
-const { search } = require('../lib/search');
+const { search, searchArchive } = require('../lib/search');
 const { exportSession } = require('../lib/export');
 const { sumPriced } = require('../lib/pricing');
 const { forEachLine } = require('../lib/lines');
@@ -248,6 +248,24 @@ function countLine(ts, lastOut, totalOut) {
     [onlyId, { id: onlyId, agent: 'codex', title: 'quiet', projectPath: '/tmp/proj', lastTs: 1, filePath: onlyFile }],
   ]);
   const hits = await search(q, byId, 50, { roots: [DIR] });
+  const missing = path.join(DIR, 'absent-ripgrep');
+  const limited = await searchArchive('quiet', byId, 50, { roots: [DIR], rgCandidates: [missing] });
+  check('missing ripgrep preserves title results and reports limited search',
+    !limited.contentSearchAvailable && limited.results.length === 2 &&
+    limited.results.every((r) => r.snippets[0].role === 'title'));
+  const { rgPath } = await import('@vscode/ripgrep');
+  const stopped = path.join(DIR, 'stopped-rg');
+  fs.writeFileSync(stopped, '#!/bin/sh\nkill -TERM $$\n', { mode: 0o755 });
+  const recovered = await searchArchive(q, byId, 50, { roots: [DIR], rgCandidates: [missing, stopped, rgPath] });
+  check('search tries the next executable and finds transcript text',
+    recovered.contentSearchAvailable && recovered.results.some((r) => r.sessionId === searchId));
+  const empty = await searchArchive(q, new Map(), 50, { roots: [], rgCandidates: [missing] });
+  check('an empty archive still reports a missing search engine', !empty.contentSearchAvailable);
+  const partial = path.join(DIR, 'partial-rg');
+  fs.writeFileSync(partial, '#!/bin/sh\necho \'{"type":"summary"}\'\nexit 2\n', { mode: 0o755 });
+  const noHits = await searchArchive(q, byId, 50, { roots: [DIR], rgCandidates: [partial, rgPath] });
+  check('a completed scan with a file error does not retry or report a missing engine',
+    noHits.contentSearchAvailable && noHits.results.length === 0);
   const hit = hits.find((h) => h.sessionId === searchId);
   const snip = hit && hit.snippets.map((s) => s.snippet).join(' ');
   check('a visible line still matches after hidden hits', !!hit && snip.includes('visible') && !snip.includes('hidden'), snip);
