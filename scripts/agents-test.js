@@ -261,6 +261,11 @@ function countLine(ts, lastOut, totalOut) {
     recovered.contentSearchAvailable && recovered.results.some((r) => r.sessionId === searchId));
   const empty = await searchArchive(q, new Map(), 50, { roots: [], rgCandidates: [missing] });
   check('an empty archive still reports a missing search engine', !empty.contentSearchAvailable);
+  const partial = path.join(DIR, 'partial-rg');
+  fs.writeFileSync(partial, '#!/bin/sh\necho \'{"type":"summary"}\'\nexit 2\n', { mode: 0o755 });
+  const noHits = await searchArchive(q, byId, 50, { roots: [DIR], rgCandidates: [partial, rgPath] });
+  check('a completed scan with a file error does not retry or report a missing engine',
+    noHits.contentSearchAvailable && noHits.results.length === 0);
   const hit = hits.find((h) => h.sessionId === searchId);
   const snip = hit && hit.snippets.map((s) => s.snippet).join(' ');
   check('a visible line still matches after hidden hits', !!hit && snip.includes('visible') && !snip.includes('hidden'), snip);
