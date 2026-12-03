@@ -39,6 +39,9 @@ run `node node_modules/electron/install.js` once, then `npm start`.
   fixed.
 - **Drive the app** and confirm the change works end to end (see `scripts/shoot.js`
   for the headless-driver pattern).
+- After changing search packaging, run `npm run pack` and then
+  `npm run test:packaged-search` on an Apple Silicon Mac. The check searches
+  a temporary transcript and verifies which ripgrep executable actually ran.
 - Match the surrounding code style: no new dependencies without a good reason,
   and keep the renderer bundle dependency-light.
 - Keep commits focused and write a clear description of what changed and why.

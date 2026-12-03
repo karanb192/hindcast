@@ -254,9 +254,13 @@ function countLine(ts, lastOut, totalOut) {
     !limited.contentSearchAvailable && limited.results.length === 2 &&
     limited.results.every((r) => r.snippets[0].role === 'title'));
   const { rgPath } = await import('@vscode/ripgrep');
-  const recovered = await searchArchive(q, byId, 50, { roots: [DIR], rgCandidates: [missing, rgPath] });
+  const stopped = path.join(DIR, 'stopped-rg');
+  fs.writeFileSync(stopped, '#!/bin/sh\nkill -TERM $$\n', { mode: 0o755 });
+  const recovered = await searchArchive(q, byId, 50, { roots: [DIR], rgCandidates: [missing, stopped, rgPath] });
   check('search tries the next executable and finds transcript text',
     recovered.contentSearchAvailable && recovered.results.some((r) => r.sessionId === searchId));
+  const empty = await searchArchive(q, new Map(), 50, { roots: [], rgCandidates: [missing] });
+  check('an empty archive still reports a missing search engine', !empty.contentSearchAvailable);
   const hit = hits.find((h) => h.sessionId === searchId);
   const snip = hit && hit.snippets.map((s) => s.snippet).join(' ');
   check('a visible line still matches after hidden hits', !!hit && snip.includes('visible') && !snip.includes('hidden'), snip);

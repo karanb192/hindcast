@@ -1817,7 +1817,7 @@ function SearchOverlay({ sessions, onClose, onOpenSession, initialQuery, showAge
           {results && results.length === 0 && !busy && (
             <div className="palette-hint">{reply.contentSearchAvailable ? 'Nothing in the archive matches' : 'No titles or projects match'} "{q}".</div>
           )}
-          {!busy && results && results.map((r) => {
+          {results && results.map((r) => {
             const s = sessionsById.get(r.sessionId);
             if (!s) return null;
             return (
