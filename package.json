@@ -1,6 +1,6 @@
 {
   "name": "hindcast",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Browse, search, and replay Claude Code, Codex, and Grok sessions on your Mac. A local-first session viewer, timeline scrubber, and cost tracker.",
   "author": "Karan Bansal",
   "license": "MIT",
